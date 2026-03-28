@@ -1,91 +1,97 @@
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { transactionCategoryStyles } from "@/constants"
-import { cn, formatAmount, formatDateTime, getTransactionStatus, removeSpecialCharacters } from "@/lib/utils"
+import { getAccount, getAccounts } from '@/lib/actions/bank.actions';
+import { getLoggedInUser } from '@/lib/actions/user.actions';
+import { redirect } from 'next/navigation';
 
-const CategoryBadge = ({ category }: CategoryBadgeProps) => {
-  const {
-    borderColor,
-    backgroundColor,
-    textColor,
-    chipBackgroundColor,
-   } = transactionCategoryStyles[category as keyof typeof transactionCategoryStyles] || transactionCategoryStyles.default
-   
+const TransactionHistory = async ({ searchParams }: SearchParamProps) => {
+  const id = searchParams?.id as string | undefined;
+  const page = searchParams?.page as string | undefined;
+  const currentPage = Number(page) || 1;
+
+  const loggedIn = await getLoggedInUser();
+
+  if (!loggedIn) {
+    redirect('/sign-in');
+  }
+
+  const accounts = await getAccounts({
+    userId: loggedIn.$id,
+  });
+
+  const accountsData = accounts?.data || [];
+  const appwriteItemId = id || accountsData?.[0]?.appwriteItemId;
+
+  let account = null;
+
+  if (appwriteItemId) {
+    account = await getAccount({ appwriteItemId });
+  }
+
+  const transactions = account?.transactions || [];
+
   return (
-    <div className={cn('category-badge', borderColor, chipBackgroundColor)}>
-      <div className={cn('size-2 rounded-full', backgroundColor)} />
-      <p className={cn('text-[12px] font-medium', textColor)}>{category}</p>
-    </div>
-  )
-} 
+    <section className="p-6">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Transaction History</h1>
+        <p className="text-sm text-gray-500">
+          Gain insights and track your transactions over time.
+        </p>
+      </div>
 
-const TransactionsTable = ({ transactions }: TransactionTableProps) => {
-  return (
-    <Table>
-      <TableHeader className="bg-[#f9fafb]">
-        <TableRow>
-          <TableHead className="px-2">Transaction</TableHead>
-          <TableHead className="px-2">Amount</TableHead>
-          <TableHead className="px-2">Status</TableHead>
-          <TableHead className="px-2">Date</TableHead>
-          <TableHead className="px-2 max-md:hidden">Channel</TableHead>
-          <TableHead className="px-2 max-md:hidden">Category</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {transactions.map((t: Transaction) => {
-          const status = getTransactionStatus(new Date(t.date))
-          const amount = formatAmount(t.amount)
+      {!transactions.length ? (
+        <div className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-gray-500">
+          No transactions available.
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+          <table className="min-w-full border-collapse">
+            <thead>
+              <tr className="border-b bg-gray-50">
+                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Transaction</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Amount</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Type</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Date</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Channel</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Category</th>
+              </tr>
+            </thead>
 
-          const isDebit = t.type === 'debit';
-          const isCredit = t.type === 'credit';
+            <tbody>
+              {transactions.map((transaction: any, index: number) => (
+                <tr key={transaction?.id || index} className="border-b last:border-b-0">
+                  <td className="px-4 py-3 text-sm text-gray-800">
+                    {transaction?.name || 'Transaction'}
+                  </td>
+                  <td
+                    className={`px-4 py-3 text-sm font-medium ${
+                      transaction?.type === 'debit' ? 'text-red-500' : 'text-green-600'
+                    }`}
+                  >
+                    ${transaction?.amount ?? 0}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-700">
+                    {transaction?.type || 'N/A'}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-700">
+                    {transaction?.date || 'N/A'}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-700">
+                    {transaction?.paymentChannel || 'N/A'}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-700">
+                    {transaction?.category || 'General'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-          return (
-            <TableRow key={t.id} className={`${isDebit || amount[0] === '-' ? 'bg-[#FFFBFA]' : 'bg-[#F6FEF9]'} !over:bg-none !border-b-DEFAULT`}>
-              <TableCell className="max-w-[250px] pl-2 pr-10">
-                <div className="flex items-center gap-3">
-                  <h1 className="text-14 truncate font-semibold text-[#344054]">
-                    {removeSpecialCharacters(t.name)}
-                  </h1>
-                </div>
-              </TableCell>
+      <div className="mt-6 text-sm text-gray-500">
+        Current page: {currentPage}
+      </div>
+    </section>
+  );
+};
 
-              <TableCell className={`pl-2 pr-10 font-semibold ${
-                isDebit || amount[0] === '-' ?
-                  'text-[#f04438]'
-                  : 'text-[#039855]'
-              }`}>
-                {isDebit ? `-${amount}` : isCredit ? amount : amount}
-              </TableCell>
-
-              <TableCell className="pl-2 pr-10">
-                <CategoryBadge category={status} /> 
-              </TableCell>
-
-              <TableCell className="min-w-32 pl-2 pr-10">
-                {formatDateTime(new Date(t.date)).dateTime}
-              </TableCell>
-
-              <TableCell className="pl-2 pr-10 capitalize min-w-24">
-               {t.paymentChannel}
-              </TableCell>
-
-              <TableCell className="pl-2 pr-10 max-md:hidden">
-               <CategoryBadge category={t.category} /> 
-              </TableCell>
-            </TableRow>
-          )
-        })}
-      </TableBody>
-    </Table>
-  )
-}
-
-export default TransactionsTable
+export default TransactionHistory;

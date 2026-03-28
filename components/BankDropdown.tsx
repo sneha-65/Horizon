@@ -1,84 +1,59 @@
-"use client";
+'use client';
 
-import Image from "next/image";
-import { useSearchParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from 'next/navigation';
 
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-} from "@/components/ui/select";
-import { formUrlQuery, formatAmount } from "@/lib/utils";
+interface BankDropdownProps {
+  accounts?: any[];
+  setValue?: (name: string, value: string) => void;
+  otherStyles?: string;
+}
 
-export const BankDropdown = ({
+const BankDropdown = ({
   accounts = [],
   setValue,
-  otherStyles,
+  otherStyles = '',
 }: BankDropdownProps) => {
-  const searchParams = useSearchParams();
   const router = useRouter();
-  const [selected, setSeclected] = useState(accounts[0]);
+  const searchParams = useSearchParams();
 
-  const handleBankChange = (id: string) => {
-    const account = accounts.find((account) => account.appwriteItemId === id)!;
+  const selectedIdFromUrl = searchParams.get('id');
 
-    setSeclected(account);
-    const newUrl = formUrlQuery({
-      params: searchParams.toString(),
-      key: "id",
-      value: id,
-    });
-    router.push(newUrl, { scroll: false });
+  const selected =
+    accounts.find((acc) => acc?.appwriteItemId === selectedIdFromUrl) ||
+    accounts[0] ||
+    null;
 
+  const handleChange = (value: string) => {
     if (setValue) {
-      setValue("senderBank", id);
+      setValue('senderBank', value);
     }
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('id', value);
+    router.push(`?${params.toString()}`);
   };
 
+  if (!accounts.length) {
+    return (
+      <div className={`w-full rounded-lg border border-dashed border-gray-300 px-4 py-3 text-sm text-gray-500 ${otherStyles}`}>
+        No bank accounts available
+      </div>
+    );
+  }
+
   return (
-    <Select
-      defaultValue={selected.id}
-      onValueChange={(value) => handleBankChange(value)}
+    <select
+      className={`w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none ${otherStyles}`}
+      value={selected?.appwriteItemId || ''}
+      onChange={(e) => handleChange(e.target.value)}
     >
-      <SelectTrigger
-        className={`flex w-full bg-white gap-3 md:w-[300px] ${otherStyles}`}
-      >
-        <Image
-          src="icons/credit-card.svg"
-          width={20}
-          height={20}
-          alt="account"
-        />
-        <p className="line-clamp-1 w-full text-left">{selected.name}</p>
-      </SelectTrigger>
-      <SelectContent
-        className={`w-full bg-white md:w-[300px] ${otherStyles}`}
-        align="end"
-      >
-        <SelectGroup>
-          <SelectLabel className="py-2 font-normal text-gray-500">
-            Select a bank to display
-          </SelectLabel>
-          {accounts.map((account: Account) => (
-            <SelectItem
-              key={account.id}
-              value={account.appwriteItemId}
-              className="cursor-pointer border-t"
-            >
-              <div className="flex flex-col ">
-                <p className="text-16 font-medium">{account.name}</p>
-                <p className="text-14 font-medium text-blue-600">
-                  {formatAmount(account.currentBalance)}
-                </p>
-              </div>
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
+      {accounts.map((acc, i) => (
+        <option key={acc?.appwriteItemId || i} value={acc?.appwriteItemId || ''}>
+          {acc?.name || 'Bank'} {acc?.mask ? `(...${acc.mask})` : ''}
+        </option>
+      ))}
+    </select>
   );
 };
+
+export default BankDropdown;
